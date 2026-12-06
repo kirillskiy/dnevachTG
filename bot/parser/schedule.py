@@ -1,8 +1,21 @@
+import re
 from urllib.parse import urljoin
 from bs4 import BeautifulSoup
 
 from bot.parser.client import IstuHttpClient
-from bot.parser.models import Group, Institute
+from bot.parser.models import DaySchedule, Group, Institute, Lesson, WeekSchedule
+
+DAYS_OF_WEEK = (
+    "понедельник",
+    "вторник",
+    "среда",
+    "четверг",
+    "пятница",
+    "суббота",
+    "воскресенье",
+)
+TIME_RE = re.compile(r"^\d{1,2}:\d{2}$")
+LESSON_TYPES = ("лекция", "практика", "лабораторная работа", "семинар", "зачет", "экзамен")
 
 
 class IstuScheduleParser:
@@ -62,7 +75,6 @@ class IstuScheduleParser:
                 continue
             seen_ids.add(group_id)
 
-            # Ищем ближайший заголовок курса (например, "1 курс", "2 курс")
             course_name = "Группы"
             prev_heading = link.find_previous(
                 string=lambda text: bool(text and "курс" in text.lower())
@@ -79,3 +91,83 @@ class IstuScheduleParser:
             courses.setdefault(course_name, []).append(group)
 
         return courses
+
+    async def get_schedule(self, group_id: str) -> WeekSchedule:
+        """Парсит расписание на неделю для группы по её ID."""
+        url = f"{self.SCHEDULE_URL}/grup/{group_id}"
+        html = await self.client.fetch_html(url)
+        soup = BeautifulSoup(html, "lxml")
+
+        h1 = soup.find("h1")
+        group_name = h1.get_text(" ", strip=True).replace("Группа ", "") if h1 else group_id
+
+        full_text = soup.get_text("\n", strip=True)
+        dates = re.findall(r"\d{2}\.\d{2}\.\d{4}", full_text)
+        period = f"{dates[0]} — {dates[1]}" if len(dates) >= 2 else ""
+
+        parity_match = re.search(r"Показана неделя:\s*(\S+)", full_text, re.IGNORECASE)
+        week_parity = parity_match.group(1).lower() if parity_match else ""
+
+        days: list[DaySchedule] = []
+        current_day: DaySchedule | None = None
+
+        lines = [line.strip() for line in full_text.splitlines() if line.strip()]
+        i = 0
+        while i < len(lines):
+            line = lines[i]
+            lower_line = line.lower()
+
+            if any(lower_line.startswith(day) for day in DAYS_OF_WEEK):
+                current_day = DaySchedule(date_title=line)
+                days.append(current_day)
+                i += 1
+                continue
+
+            if current_day is not None and TIME_RE.match(line):
+                lesson_time = line
+                subject = lines[i + 1] if i + 1 < len(lines) else ""
+                lesson_type = ""
+                teacher = ""
+                subgroup = ""
+                room = ""
+
+                j = i + 2
+                while j < len(lines):
+                    nxt = lines[j]
+                    nxt_low = nxt.lower()
+                    if TIME_RE.match(nxt) or any(nxt_low.startswith(d) for d in DAYS_OF_WEEK):
+                        break
+
+                    if nxt_low in LESSON_TYPES and not lesson_type:
+                        lesson_type = nxt
+                    elif "подгруппа" in nxt_low:
+                        subgroup = nxt
+                    elif re.match(r"^[А-ЯA-ZЁ]-\d+", nxt) or "спорт" in nxt_low or "ауд" in nxt_low:
+                        room = nxt
+                    elif not teacher and re.search(r"[А-ЯЁ][а-яё]+\s+[А-ЯЁ]\.", nxt):
+                        teacher = nxt
+                    elif not room and len(nxt) <= 12:
+                        room = nxt
+                    j += 1
+
+                current_day.lessons.append(
+                    Lesson(
+                        time=lesson_time,
+                        subject=subject,
+                        lesson_type=lesson_type,
+                        teacher=teacher,
+                        subgroup=subgroup,
+                        room=room,
+                    )
+                )
+                i = j
+                continue
+
+            i += 1
+
+        return WeekSchedule(
+            group_name=group_name,
+            period=period,
+            week_parity=week_parity,
+            days=days,
+        )
