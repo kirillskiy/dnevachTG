@@ -86,6 +86,35 @@ async def cmd_week(
         await message.answer(chunk)
 
 
+@router.message(Command("notify"))
+@router.message(F.text == "🔔 Уведомления (7:00)")
+async def cmd_toggle_notify(
+    message: Message,
+    db: Database,
+) -> None:
+    if not message.from_user:
+        return
+
+    new_state = await db.toggle_notifications(message.from_user.id)
+    if new_state is None:
+        await message.answer(
+            "Сначала сохрани свою группу.\n"
+            "Нажми «🏫 Сменить группу», выбери группу и нажми «⭐ Моя группа»."
+        )
+        return
+
+    if new_state:
+        await message.answer(
+            "🔔 <b>Уведомления включены!</b>\n"
+            "Каждый день в <b>07:00</b> (по Иркутску) я буду присылать расписание на сегодня."
+        )
+    else:
+        await message.answer(
+            "🔕 <b>Уведомления выключены.</b>\n"
+            "Чтобы снова включить рассылку, нажми на кнопку ещё раз."
+        )
+
+
 @router.message(Command("find"))
 async def cmd_find(
     message: Message,
@@ -141,9 +170,11 @@ async def cmd_mygroup(
         )
         return
 
+    status = "включены (07:00) 🔔" if user_group["notify_enabled"] else "выключены 🔕"
     group_url = f"https://www.istu.edu/raspisanie/grup/{user_group['group_id']}"
     await message.answer(
         f"⭐ <b>Твоя группа:</b> {user_group['group_name']}\n"
+        f"⏰ <b>Уведомления:</b> {status}\n"
         f"🔗 <a href=\"{group_url}\">Открыть на сайте ИРНИТУ</a>",
         disable_web_page_preview=True,
     )
