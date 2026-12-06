@@ -1,3 +1,4 @@
+import math
 from aiogram.types import InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
@@ -10,6 +11,8 @@ from bot.keyboards.callbacks import (
     SaveGroupCallback,
 )
 from bot.parser.models import Group, Institute
+
+GROUPS_PER_PAGE = 15
 
 
 def institutes_keyboard(institutes: list[Institute]) -> InlineKeyboardMarkup:
@@ -28,7 +31,7 @@ def courses_keyboard(inst_id: str, course_names: list[str]) -> InlineKeyboardMar
     for idx, course_name in enumerate(course_names):
         builder.button(
             text=course_name,
-            callback_data=CourseCallback(inst_id=inst_id, course_idx=idx),
+            callback_data=CourseCallback(inst_id=inst_id, course_idx=idx, page=0),
         )
     builder.adjust(2)
     builder.row()
@@ -43,9 +46,17 @@ def groups_keyboard(
     inst_id: str,
     course_idx: int,
     groups: list[Group],
+    page: int = 0,
 ) -> InlineKeyboardMarkup:
+    total_pages = max(1, math.ceil(len(groups) / GROUPS_PER_PAGE))
+    page = max(0, min(page, total_pages - 1))
+
+    start = page * GROUPS_PER_PAGE
+    end = start + GROUPS_PER_PAGE
+    page_groups = groups[start:end]
+
     builder = InlineKeyboardBuilder()
-    for group in groups:
+    for group in page_groups:
         builder.button(
             text=group.name,
             callback_data=GroupCallback(
@@ -55,6 +66,39 @@ def groups_keyboard(
             ),
         )
     builder.adjust(3)
+
+    if total_pages > 1:
+        nav_row = []
+        if page > 0:
+            nav_row.append(
+                builder.button(
+                    text="◀️",
+                    callback_data=CourseCallback(
+                        inst_id=inst_id,
+                        course_idx=course_idx,
+                        page=page - 1,
+                    ),
+                )
+            )
+        nav_row.append(
+            builder.button(
+                text=f"{page + 1}/{total_pages}",
+                callback_data=NavCallback(target="noop"),
+            )
+        )
+        if page < total_pages - 1:
+            nav_row.append(
+                builder.button(
+                    text="▶️",
+                    callback_data=CourseCallback(
+                        inst_id=inst_id,
+                        course_idx=course_idx,
+                        page=page + 1,
+                    ),
+                )
+            )
+        builder.adjust(3)
+
     builder.row()
     builder.button(
         text="⬅️ К курсам",
@@ -91,6 +135,7 @@ def schedule_actions_keyboard(
             target="groups",
             inst_id=inst_id,
             course_idx=course_idx,
+            page=0,
         ),
     )
     builder.button(

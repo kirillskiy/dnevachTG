@@ -31,6 +31,11 @@ async def _find_institute_url(parser: IstuScheduleParser, inst_id: str) -> tuple
     return None
 
 
+@router.callback_query(NavCallback.filter(F.target == "noop"))
+async def cb_noop(callback: CallbackQuery) -> None:
+    await callback.answer()
+
+
 @router.callback_query(NavCallback.filter(F.target == "institutes"))
 async def cb_show_institutes(
     callback: CallbackQuery,
@@ -110,6 +115,7 @@ async def cb_select_course(
                 callback_data.inst_id,
                 callback_data.course_idx,
                 groups,
+                page=callback_data.page,
             ),
         )
     await callback.answer()
@@ -126,6 +132,7 @@ async def cb_back_to_groups(
         CourseCallback(
             inst_id=callback_data.inst_id,
             course_idx=callback_data.course_idx,
+            page=callback_data.page,
         ),
         parser,
     )

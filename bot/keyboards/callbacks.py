@@ -8,6 +8,7 @@ class InstituteCallback(CallbackData, prefix="inst"):
 class CourseCallback(CallbackData, prefix="crs"):
     inst_id: str
     course_idx: int
+    page: int = 0
 
 
 class GroupCallback(CallbackData, prefix="grp"):
@@ -20,6 +21,7 @@ class NavCallback(CallbackData, prefix="nav"):
     target: str
     inst_id: str = ""
     course_idx: int = 0
+    page: int = 0
 
 
 class RefreshScheduleCallback(CallbackData, prefix="ref"):
