@@ -8,6 +8,7 @@ from aiogram.types import BotCommand
 
 from bot.config import load_config
 from bot.db.storage import Database
+from bot.handlers.errors import router as errors_router
 from bot.handlers.quick import router as quick_router
 from bot.handlers.schedule import router as schedule_router
 from bot.handlers.start import router as start_router
@@ -44,6 +45,7 @@ async def main() -> None:
 
     dp["parser"] = IstuScheduleParser()
     dp["db"] = db
+    dp.include_router(errors_router)
     dp.include_router(start_router)
     dp.include_router(quick_router)
     dp.include_router(schedule_router)
