@@ -1,4 +1,3 @@
-# [COMMIT 32] Подключение setup_logging, расширенного конфига и команды /find в меню
 import asyncio
 import logging
 
@@ -16,6 +15,7 @@ from bot.handlers.start import router as start_router
 from bot.parser.cache import TTLCache
 from bot.parser.schedule import IstuScheduleParser
 from bot.utils.logger import setup_logging
+from bot.utils.scheduler import daily_notification_loop
 
 
 async def set_bot_commands(bot: Bot) -> None:
@@ -24,6 +24,7 @@ async def set_bot_commands(bot: Bot) -> None:
         BotCommand(command="today", description="Расписание на сегодня"),
         BotCommand(command="tomorrow", description="Расписание на завтра"),
         BotCommand(command="week", description="Расписание на всю неделю"),
+        BotCommand(command="notify", description="Вкл/выкл уведомления в 07:00"),
         BotCommand(command="find", description="Поиск группы по названию"),
         BotCommand(command="mygroup", description="Моя сохранённая группа"),
         BotCommand(command="help", description="Справка по боту"),
@@ -45,7 +46,8 @@ async def main() -> None:
     await db.init()
 
     cache = TTLCache(default_ttl=config.cache_ttl)
-    dp["parser"] = IstuScheduleParser(cache=cache)
+    parser = IstuScheduleParser(cache=cache)
+    dp["parser"] = parser
     dp["db"] = db
 
     dp.include_router(errors_router)
@@ -54,9 +56,14 @@ async def main() -> None:
     dp.include_router(schedule_router)
 
     await set_bot_commands(bot)
+    scheduler_task = asyncio.create_task(daily_notification_loop(bot, parser, db))
+
     logging.info("Бот запущен...")
-    await bot.delete_webhook(drop_pending_updates=True)
-    await dp.start_polling(bot)
+    try:
+        await bot.delete_webhook(drop_pending_updates=True)
+        await dp.start_polling(bot)
+    finally:
+        scheduler_task.cancel()
 
 
 if __name__ == "__main__":
