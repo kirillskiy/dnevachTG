@@ -21,8 +21,14 @@ class NavCallback(CallbackData, prefix="nav"):
     inst_id: str = ""
     course_idx: int = 0
 
-    
+
 class RefreshScheduleCallback(CallbackData, prefix="ref"):
+    inst_id: str
+    course_idx: int
+    group_id: str
+
+
+class SaveGroupCallback(CallbackData, prefix="save"):
     inst_id: str
     course_idx: int
     group_id: str

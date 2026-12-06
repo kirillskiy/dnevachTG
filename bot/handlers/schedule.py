@@ -2,12 +2,14 @@ from aiogram import F, Router
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import CallbackQuery
 
+from bot.db.storage import Database
 from bot.keyboards.callbacks import (
     CourseCallback,
     GroupCallback,
     InstituteCallback,
     NavCallback,
     RefreshScheduleCallback,
+    SaveGroupCallback,
 )
 from bot.keyboards.inline import (
     courses_keyboard,
@@ -177,3 +179,21 @@ async def cb_refresh_schedule(
             await callback.answer("Расписание обновлено ✅")
         except TelegramBadRequest:
             await callback.answer("Расписание уже актуально 👌")
+
+
+@router.callback_query(SaveGroupCallback.filter())
+async def cb_save_group(
+    callback: CallbackQuery,
+    callback_data: SaveGroupCallback,
+    parser: IstuScheduleParser,
+    db: Database,
+) -> None:
+    schedule = await parser.get_schedule(callback_data.group_id)
+    await db.save_user_group(
+        user_id=callback.from_user.id,
+        group_id=callback_data.group_id,
+        group_name=schedule.group_name,
+        inst_id=callback_data.inst_id,
+        course_idx=callback_data.course_idx,
+    )
+    await callback.answer(f"Группа {schedule.group_name} сохранена ⭐", show_alert=True)

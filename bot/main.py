@@ -6,6 +6,7 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 
 from bot.config import load_config
+from bot.db.storage import Database
 from bot.handlers.schedule import router as schedule_router
 from bot.handlers.start import router as start_router
 from bot.parser.schedule import IstuScheduleParser
@@ -24,7 +25,11 @@ async def main() -> None:
     )
     dp = Dispatcher()
 
+    db = Database()
+    await db.init()
+
     dp["parser"] = IstuScheduleParser()
+    dp["db"] = db
     dp.include_router(start_router)
     dp.include_router(schedule_router)
 
