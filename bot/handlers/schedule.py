@@ -1,4 +1,5 @@
 from aiogram import F, Router
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import CallbackQuery
 
 from bot.keyboards.callbacks import (
@@ -6,6 +7,7 @@ from bot.keyboards.callbacks import (
     GroupCallback,
     InstituteCallback,
     NavCallback,
+    RefreshScheduleCallback,
 )
 from bot.keyboards.inline import (
     courses_keyboard,
@@ -137,7 +139,6 @@ async def cb_select_group(
     schedule = await parser.get_schedule(callback_data.group_id)
     text = format_week_schedule(schedule)
 
-    # Ограничение Telegram на длину одного сообщения — 4096 символов
     if len(text) > 4000:
         text = text[:3990] + "\n..."
 
@@ -147,5 +148,32 @@ async def cb_select_group(
             reply_markup=schedule_actions_keyboard(
                 callback_data.inst_id,
                 callback_data.course_idx,
+                callback_data.group_id,
             ),
         )
+
+
+@router.callback_query(RefreshScheduleCallback.filter())
+async def cb_refresh_schedule(
+    callback: CallbackQuery,
+    callback_data: RefreshScheduleCallback,
+    parser: IstuScheduleParser,
+) -> None:
+    schedule = await parser.get_schedule(callback_data.group_id, force_refresh=True)
+    text = format_week_schedule(schedule)
+    if len(text) > 4000:
+        text = text[:3990] + "\n..."
+
+    if callback.message:
+        try:
+            await callback.message.edit_text(
+                text,
+                reply_markup=schedule_actions_keyboard(
+                    callback_data.inst_id,
+                    callback_data.course_idx,
+                    callback_data.group_id,
+                ),
+            )
+            await callback.answer("Расписание обновлено ✅")
+        except TelegramBadRequest:
+            await callback.answer("Расписание уже актуально 👌")

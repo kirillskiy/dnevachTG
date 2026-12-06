@@ -6,6 +6,7 @@ from bot.keyboards.callbacks import (
     GroupCallback,
     InstituteCallback,
     NavCallback,
+    RefreshScheduleCallback,
 )
 from bot.parser.models import Group, Institute
 
@@ -61,8 +62,20 @@ def groups_keyboard(
     return builder.as_markup()
 
 
-def schedule_actions_keyboard(inst_id: str, course_idx: int) -> InlineKeyboardMarkup:
+def schedule_actions_keyboard(
+    inst_id: str,
+    course_idx: int,
+    group_id: str,
+) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
+    builder.button(
+        text="🔄 Обновить",
+        callback_data=RefreshScheduleCallback(
+            inst_id=inst_id,
+            course_idx=course_idx,
+            group_id=group_id,
+        ),
+    )
     builder.button(
         text="⬅️ К группам",
         callback_data=NavCallback(
@@ -75,5 +88,5 @@ def schedule_actions_keyboard(inst_id: str, course_idx: int) -> InlineKeyboardMa
         text="🏫 К институтам",
         callback_data=NavCallback(target="institutes"),
     )
-    builder.adjust(2)
+    builder.adjust(1, 2)
     return builder.as_markup()

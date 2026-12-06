@@ -111,7 +111,7 @@ class IstuScheduleParser:
         self.cache.set(cache_key, courses, ttl=21600)
         return courses
 
-    async def get_schedule(self, group_id: str) -> WeekSchedule:
+    async def get_schedule(self, group_id: str, force__refresh: bool = False) -> WeekSchedule:
         """Парсит расписание на неделю для группы по её ID."""
         cache_key = f"schedule:{group_id}"
         cached = self.cache.get(cache_key)
