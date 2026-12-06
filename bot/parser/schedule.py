@@ -16,6 +16,7 @@ DAYS_OF_WEEK = (
     "суббота",
     "воскресенье",
 )
+GROUP_NAME_RE = re.compile(r"^[А-ЯЁ]{2,6}[а-яё]?-\d{2}-\d+")
 TIME_RE = re.compile(r"^\d{1,2}:\d{2}$")
 LESSON_TYPES = ("лекция", "практика", "лабораторная работа", "семинар", "зачет", "экзамен")
 
@@ -124,7 +125,7 @@ class IstuScheduleParser:
         h1 = soup.find("h1")
         group_name = h1.get_text(" ", strip=True).replace("Группа ", "") if h1 else group_id
 
-        full_text = soup.get_text("\n", strip=True)
+        full_text = soup.get_text("\n", strip=True).replace("\xa0", " ")
         dates = re.findall(r"\d{2}\.\d{2}\.\d{4}", full_text)
         period = f"{dates[0]} — {dates[1]}" if len(dates) >= 2 else ""
 
@@ -165,6 +166,8 @@ class IstuScheduleParser:
                         lesson_type = nxt
                     elif "подгруппа" in nxt_low:
                         subgroup = nxt
+                    elif GROUP_NAME_RE.match(nxt):
+                        pass
                     elif re.match(r"^[А-ЯA-ZЁ]-\d+", nxt) or "спорт" in nxt_low or "ауд" in nxt_low:
                         room = nxt
                     elif not teacher and re.search(r"[А-ЯЁ][а-яё]+\s+[А-ЯЁ]\.", nxt):
