@@ -6,7 +6,7 @@ from bot.db.storage import Database
 from bot.keyboards.inline import institutes_keyboard
 from bot.parser.schedule import IstuScheduleParser
 from bot.utils.dates import get_day_schedule
-from bot.utils.formatter import format_day, format_week_schedule
+from bot.utils.formatter import format_day, format_week_schedule, split_message
 
 router = Router()
 
@@ -80,10 +80,8 @@ async def cmd_week(
 
     schedule = await parser.get_schedule(user_group["group_id"])
     text = format_week_schedule(schedule)
-    if len(text) > 4000:
-        text = text[:3990] + "\n..."
-
-    await message.answer(text)
+    for chunk in split_message(text):
+        await message.answer(chunk)
 
 
 @router.message(Command("mygroup"))

@@ -40,3 +40,24 @@ def format_week_schedule(schedule: WeekSchedule) -> str:
 
     body = [format_day(day) for day in schedule.days]
     return "\n".join(header) + "\n\n" + "\n\n".join(body)
+
+
+def split_message(text: str, max_len: int = 4000) -> list[str]:
+    """Разбивает длинный текст на части по границам абзацев для лимита Telegram."""
+    if len(text) <= max_len:
+        return [text]
+
+    chunks: list[str] = []
+    current = ""
+    for block in text.split("\n\n"):
+        candidate = f"{current}\n\n{block}" if current else block
+        if len(candidate) <= max_len:
+            current = candidate
+        else:
+            if current:
+                chunks.append(current)
+            current = block[:max_len]
+
+    if current:
+        chunks.append(current)
+    return chunks
