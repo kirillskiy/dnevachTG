@@ -1,3 +1,4 @@
+# [COMMIT 32] Подключение setup_logging, расширенного конфига и команды /find в меню
 import asyncio
 import logging
 
@@ -12,7 +13,9 @@ from bot.handlers.errors import router as errors_router
 from bot.handlers.quick import router as quick_router
 from bot.handlers.schedule import router as schedule_router
 from bot.handlers.start import router as start_router
+from bot.parser.cache import TTLCache
 from bot.parser.schedule import IstuScheduleParser
+from bot.utils.logger import setup_logging
 
 
 async def set_bot_commands(bot: Bot) -> None:
@@ -21,6 +24,7 @@ async def set_bot_commands(bot: Bot) -> None:
         BotCommand(command="today", description="Расписание на сегодня"),
         BotCommand(command="tomorrow", description="Расписание на завтра"),
         BotCommand(command="week", description="Расписание на всю неделю"),
+        BotCommand(command="find", description="Поиск группы по названию"),
         BotCommand(command="mygroup", description="Моя сохранённая группа"),
         BotCommand(command="help", description="Справка по боту"),
     ]
@@ -28,23 +32,22 @@ async def set_bot_commands(bot: Bot) -> None:
 
 
 async def main() -> None:
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s - %(levelname)s - %(name)s - %(message)s",
-    )
-
     config = load_config()
+    setup_logging(level=config.log_level)
+
     bot = Bot(
         token=config.bot_token,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
     dp = Dispatcher()
 
-    db = Database()
+    db = Database(db_path=config.db_path)
     await db.init()
 
-    dp["parser"] = IstuScheduleParser()
+    cache = TTLCache(default_ttl=config.cache_ttl)
+    dp["parser"] = IstuScheduleParser(cache=cache)
     dp["db"] = db
+
     dp.include_router(errors_router)
     dp.include_router(start_router)
     dp.include_router(quick_router)
