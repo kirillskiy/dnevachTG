@@ -1,4 +1,4 @@
-# [COMMIT 11] Интеграция TTL-кэша в парсер расписания
+import asyncio
 import re
 from urllib.parse import urljoin
 from bs4 import BeautifulSoup
@@ -16,8 +16,8 @@ DAYS_OF_WEEK = (
     "суббота",
     "воскресенье",
 )
-GROUP_NAME_RE = re.compile(r"^[А-ЯЁ]{2,6}[а-яё]?-\d{2}-\d+")
 TIME_RE = re.compile(r"^\d{1,2}:\d{2}$")
+GROUP_NAME_RE = re.compile(r"^[А-ЯЁ]{2,6}[а-яё]?-\d{2}-\d+")
 LESSON_TYPES = ("лекция", "практика", "лабораторная работа", "семинар", "зачет", "экзамен")
 
 
@@ -111,12 +111,36 @@ class IstuScheduleParser:
         self.cache.set(cache_key, courses, ttl=21600)
         return courses
 
-    async def get_schedule(self, group_id: str, force__refresh: bool = False) -> WeekSchedule:
+    async def find_groups(self, query: str, limit: int = 12) -> list[tuple[str, int, Group]]:
+        """Ищет группы по подстроке названия среди всех институтов."""
+        needle = query.strip().lower()
+        if not needle:
+            return []
+
+        institutes = await self.get_institutes()
+        tasks = [self.get_groups(inst.url) for inst in institutes]
+        all_courses = await asyncio.gather(*tasks, return_exceptions=True)
+
+        matches: list[tuple[str, int, Group]] = []
+        for inst, courses in zip(institutes, all_courses):
+            if isinstance(courses, Exception):
+                continue
+            for course_idx, groups in enumerate(courses.values()):
+                for group in groups:
+                    if needle in group.name.lower():
+                        matches.append((inst.id, course_idx, group))
+                        if len(matches) >= limit:
+                            return matches
+
+        return matches
+
+    async def get_schedule(self, group_id: str, force_refresh: bool = False) -> WeekSchedule:
         """Парсит расписание на неделю для группы по её ID."""
         cache_key = f"schedule:{group_id}"
-        cached = self.cache.get(cache_key)
-        if cached is not None:
-            return cached
+        if not force_refresh:
+            cached = self.cache.get(cache_key)
+            if cached is not None:
+                return cached
 
         url = f"{self.SCHEDULE_URL}/grup/{group_id}"
         html = await self.client.fetch_html(url)

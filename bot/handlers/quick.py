@@ -1,8 +1,10 @@
 from aiogram import F, Router
-from aiogram.filters import Command
+from aiogram.filters import Command, CommandObject
 from aiogram.types import Message
+from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from bot.db.storage import Database
+from bot.keyboards.callbacks import GroupCallback
 from bot.keyboards.inline import institutes_keyboard
 from bot.parser.schedule import IstuScheduleParser
 from bot.utils.dates import get_day_schedule
@@ -82,6 +84,45 @@ async def cmd_week(
     text = format_week_schedule(schedule)
     for chunk in split_message(text):
         await message.answer(chunk)
+
+
+@router.message(Command("find"))
+async def cmd_find(
+    message: Message,
+    command: CommandObject,
+    parser: IstuScheduleParser,
+) -> None:
+    query = (command.args or "").strip()
+    if len(query) < 2:
+        await message.answer(
+            "🔎 Укажи название или часть названия группы.\n"
+            "Пример: <code>/find АСУб-26</code>"
+        )
+        return
+
+    wait_msg = await message.answer("🔎 Ищу группы...")
+    results = await parser.find_groups(query)
+
+    if not results:
+        await wait_msg.edit_text(f"По запросу <b>{query}</b> ничего не найдено.")
+        return
+
+    builder = InlineKeyboardBuilder()
+    for inst_id, course_idx, group in results:
+        builder.button(
+            text=group.name,
+            callback_data=GroupCallback(
+                inst_id=inst_id,
+                course_idx=course_idx,
+                group_id=group.id,
+            ),
+        )
+    builder.adjust(3)
+
+    await wait_msg.edit_text(
+        f"🔎 Найденные группы по запросу <b>{query}</b>:",
+        reply_markup=builder.as_markup(),
+    )
 
 
 @router.message(Command("mygroup"))
