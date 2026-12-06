@@ -1,0 +1,98 @@
+from aiogram import F, Router
+from aiogram.filters import Command
+from aiogram.types import Message
+
+from bot.db.storage import Database
+from bot.keyboards.inline import institutes_keyboard
+from bot.parser.schedule import IstuScheduleParser
+from bot.utils.dates import get_day_schedule
+from bot.utils.formatter import format_day, format_week_schedule
+
+router = Router()
+
+
+async def _send_day_schedule(
+    message: Message,
+    parser: IstuScheduleParser,
+    db: Database,
+    offset_days: int,
+    label: str,
+) -> None:
+    if not message.from_user:
+        return
+
+    user_group = await db.get_user_group(message.from_user.id)
+    if not user_group:
+        await message.answer(
+            "У тебя ещё не сохранена группа.\n"
+            "Нажми «🏫 Сменить группу», выбери свою группу и нажми «⭐ Моя группа»."
+        )
+        return
+
+    schedule = await parser.get_schedule(user_group["group_id"])
+    weekday_name, day = get_day_schedule(schedule, offset_days=offset_days)
+
+    header = f"🎓 <b>Группа {schedule.group_name}</b> ({label})\n"
+    if day is None:
+        await message.answer(f"{header}\n📅 <b>{weekday_name}</b>\n  <i>Пар нет 🎉</i>")
+        return
+
+    await message.answer(f"{header}\n{format_day(day)}")
+
+
+@router.message(Command("today"))
+@router.message(F.text == "📅 Сегодня")
+async def cmd_today(
+    message: Message,
+    parser: IstuScheduleParser,
+    db: Database,
+) -> None:
+    await _send_day_schedule(message, parser, db, offset_days=0, label="сегодня")
+
+
+@router.message(Command("tomorrow"))
+@router.message(F.text == "📆 Завтра")
+async def cmd_tomorrow(
+    message: Message,
+    parser: IstuScheduleParser,
+    db: Database,
+) -> None:
+    await _send_day_schedule(message, parser, db, offset_days=1, label="завтра")
+
+
+@router.message(Command("week"))
+@router.message(F.text == "🗓 Вся неделя")
+async def cmd_week(
+    message: Message,
+    parser: IstuScheduleParser,
+    db: Database,
+) -> None:
+    if not message.from_user:
+        return
+
+    user_group = await db.get_user_group(message.from_user.id)
+    if not user_group:
+        await message.answer(
+            "У тебя ещё не сохранена группа.\n"
+            "Нажми «🏫 Сменить группу», выбери свою группу и нажми «⭐ Моя группа»."
+        )
+        return
+
+    schedule = await parser.get_schedule(user_group["group_id"])
+    text = format_week_schedule(schedule)
+    if len(text) > 4000:
+        text = text[:3990] + "\n..."
+
+    await message.answer(text)
+
+
+@router.message(F.text == "🏫 Сменить группу")
+async def cmd_change_group(
+    message: Message,
+    parser: IstuScheduleParser,
+) -> None:
+    institutes = await parser.get_institutes()
+    await message.answer(
+        "🏫 Выбери институт:",
+        reply_markup=institutes_keyboard(institutes),
+    )
