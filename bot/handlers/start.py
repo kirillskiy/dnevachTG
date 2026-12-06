@@ -1,5 +1,5 @@
 from aiogram import Router
-from aiogram.filters import CommandStart
+from aiogram.filters import Command, CommandStart
 from aiogram.types import Message
 
 from bot.db.storage import Database
@@ -37,4 +37,19 @@ async def cmd_start(
     await message.answer(
         "🏫 Выбери институт:",
         reply_markup=institutes_keyboard(institutes),
+    )
+
+
+@router.message(Command("help"))
+async def cmd_help(message: Message) -> None:
+    await message.answer(
+        "📖 <b>Справка по командам бота:</b>\n\n"
+        "/start — главное меню и выбор института\n"
+        "/today — расписание на сегодня\n"
+        "/tomorrow — расписание на завтра\n"
+        "/week — расписание на всю неделю\n"
+        "/mygroup — информация о сохранённой группе\n"
+        "/help — показать эту справку\n\n"
+        "💡 Чтобы команды работали в одно нажатие, выбери свою группу через меню "
+        "и нажми кнопку <b>«⭐ Моя группа»</b>."
     )
