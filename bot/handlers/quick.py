@@ -86,6 +86,30 @@ async def cmd_week(
     await message.answer(text)
 
 
+@router.message(Command("mygroup"))
+async def cmd_mygroup(
+    message: Message,
+    db: Database,
+) -> None:
+    if not message.from_user:
+        return
+
+    user_group = await db.get_user_group(message.from_user.id)
+    if not user_group:
+        await message.answer(
+            "Группа ещё не сохранена.\n"
+            "Выбери её через /start и нажми «⭐ Моя группа»."
+        )
+        return
+
+    group_url = f"https://www.istu.edu/raspisanie/grup/{user_group['group_id']}"
+    await message.answer(
+        f"⭐ <b>Твоя группа:</b> {user_group['group_name']}\n"
+        f"🔗 <a href=\"{group_url}\">Открыть на сайте ИРНИТУ</a>",
+        disable_web_page_preview=True,
+    )
+
+
 @router.message(F.text == "🏫 Сменить группу")
 async def cmd_change_group(
     message: Message,
