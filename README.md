@@ -20,3 +20,7 @@ Telegram-бот на Python для просмотра актуального р�
 5. Основные библиотеки: `aiogram 3`, `aiohttp`, `BeautifulSoup4`, `lxml`, `aiosqlite`, `python-dotenv`.
 6. Операционная система: Windows.
 7. Ссылка на бота: https://t.me/Dnevachbot
+
+### QR-код для быстрого перехода к боту
+
+<img src="assets/qr.png" alt="QR-код бота" width="200">
