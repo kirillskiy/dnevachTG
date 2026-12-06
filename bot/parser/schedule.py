@@ -1,7 +1,9 @@
+# [COMMIT 11] Интеграция TTL-кэша в парсер расписания
 import re
 from urllib.parse import urljoin
 from bs4 import BeautifulSoup
 
+from bot.parser.cache import TTLCache
 from bot.parser.client import IstuHttpClient
 from bot.parser.models import DaySchedule, Group, Institute, Lesson, WeekSchedule
 
@@ -22,10 +24,19 @@ class IstuScheduleParser:
     BASE_URL = "https://www.istu.edu"
     SCHEDULE_URL = "https://www.istu.edu/raspisanie"
 
-    def __init__(self, client: IstuHttpClient | None = None) -> None:
+    def __init__(
+        self,
+        client: IstuHttpClient | None = None,
+        cache: TTLCache | None = None,
+    ) -> None:
         self.client = client or IstuHttpClient()
+        self.cache = cache or TTLCache(default_ttl=600)
 
     async def get_institutes(self) -> list[Institute]:
+        cached = self.cache.get("institutes")
+        if cached is not None:
+            return cached
+
         html = await self.client.fetch_html(self.SCHEDULE_URL)
         soup = BeautifulSoup(html, "lxml")
 
@@ -53,10 +64,16 @@ class IstuScheduleParser:
                 inst_id = full_url.split("/")[-1]
                 institutes.append(Institute(id=inst_id, name=name, url=full_url))
 
+        self.cache.set("institutes", institutes, ttl=21600)
         return institutes
 
     async def get_groups(self, institute_url: str) -> dict[str, list[Group]]:
         """Возвращает словарь вида {'1 курс': [Group(...), ...], ...}."""
+        cache_key = f"groups:{institute_url}"
+        cached = self.cache.get(cache_key)
+        if cached is not None:
+            return cached
+
         html = await self.client.fetch_html(institute_url)
         soup = BeautifulSoup(html, "lxml")
 
@@ -90,10 +107,16 @@ class IstuScheduleParser:
             )
             courses.setdefault(course_name, []).append(group)
 
+        self.cache.set(cache_key, courses, ttl=21600)
         return courses
 
     async def get_schedule(self, group_id: str) -> WeekSchedule:
         """Парсит расписание на неделю для группы по её ID."""
+        cache_key = f"schedule:{group_id}"
+        cached = self.cache.get(cache_key)
+        if cached is not None:
+            return cached
+
         url = f"{self.SCHEDULE_URL}/grup/{group_id}"
         html = await self.client.fetch_html(url)
         soup = BeautifulSoup(html, "lxml")
@@ -165,9 +188,11 @@ class IstuScheduleParser:
 
             i += 1
 
-        return WeekSchedule(
+        schedule = WeekSchedule(
             group_name=group_name,
             period=period,
             week_parity=week_parity,
             days=days,
         )
+        self.cache.set(cache_key, schedule, ttl=600)
+        return schedule
